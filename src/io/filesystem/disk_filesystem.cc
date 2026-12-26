@@ -40,7 +40,11 @@
 #endif
 #else  // not _WIN32
 #include <fcntl.h>
+#ifdef __ANDROID__
+#include <dirent.h>
+#else
 #include <glob.h>
+#endif
 #include <sys/mman.h>
 #include <sys/statvfs.h>
 #include <sys/types.h>
@@ -122,7 +126,9 @@ FilenameSet RealFSImpl::list_directory(const std::string& path) const {
 	return results;
 #else
 	std::string buf;
+#ifndef __ANDROID__
 	glob_t gl;
+#endif
 	int32_t ofs;
 
 	if (!path.empty()) {
@@ -139,6 +145,25 @@ FilenameSet RealFSImpl::list_directory(const std::string& path) const {
 	}
 	std::set<std::string> results;
 
+#ifdef __ANDROID__
+	// glob() only exists from Android 9 on. List the directory by hand,
+	// skipping hidden files like the "*" pattern does.
+	buf.resize(buf.size() - 2);
+	auto* const dir = opendir(buf.c_str());
+	if (dir == nullptr) {
+		return results;
+	}
+	while (const dirent* const entry = readdir(dir)) {
+		if (entry->d_name[0] == '.') {
+			continue;
+		}
+		const std::string filename(canonicalize_name((buf + '/' + entry->d_name).substr(ofs)));
+		results.insert(filename.substr(root_.size() + 1));
+	}
+	closedir(dir);
+
+	return results;
+#else
 	if (glob(buf.c_str(), 0, nullptr, &gl) != 0) {
 		return results;
 	}
@@ -151,6 +176,7 @@ FilenameSet RealFSImpl::list_directory(const std::string& path) const {
 	globfree(&gl);
 
 	return results;
+#endif
 #endif
 }
 

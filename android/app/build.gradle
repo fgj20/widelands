@@ -34,10 +34,21 @@ android {
         }
     }
 
+    // Test builds are signed with a throwaway key kept in the repository, so
+    // that every build can be installed over the previous one.
+    signingConfigs {
+        testing {
+            storeFile file('../debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.testing
         }
     }
 
