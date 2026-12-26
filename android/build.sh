@@ -36,7 +36,18 @@ cp "$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -path '*aarch64-linux-an
 ASSETS="$HERE/app/src/main/assets"
 mkdir -p "$ASSETS"
 rm -f "$ASSETS/data.zip"
-(cd "$SRC/data" && zip -q -r -1 "$ASSETS/data.zip" . -x '*.xcf' -x '*/.gitignore')
+# WL_ANDROID_MUSIC_TRACKS=n keeps only the first n in-game music tracks (about
+# 3.5 MB each, 30 in total) to make a smaller APK.
+MUSIC_EXCLUDES=""
+if [ -n "$WL_ANDROID_MUSIC_TRACKS" ]; then
+  for f in "$SRC"/data/music/ingame_*.ogg; do
+    n=$(basename "$f" .ogg | sed 's/ingame_0*//')
+    if [ "${n:-0}" -ge "$WL_ANDROID_MUSIC_TRACKS" ]; then
+      MUSIC_EXCLUDES="$MUSIC_EXCLUDES -x music/$(basename "$f")"
+    fi
+  done
+fi
+(cd "$SRC/data" && zip -q -r -1 "$ASSETS/data.zip" . -x '*.xcf' -x '*/.gitignore' $MUSIC_EXCLUDES)
 echo "$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null)-$(date +%s)" > "$ASSETS/data.version"
 
 # 3. Package.
