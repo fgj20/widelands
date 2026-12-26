@@ -137,8 +137,24 @@ Texture::Texture(SDL_Surface* surface, bool intensity) : owns_texture_(false) {
 
 	Gl::swap_rows(width(), height(), surface->pitch, bpp, static_cast<uint8_t*>(surface->pixels));
 
+#ifdef USE_GLES
+	// OpenGL ES has no GL_INTENSITY format. Do what it would: replicate the
+	// red channel into all four components.
+	if (intensity) {
+		uint8_t* row = static_cast<uint8_t*>(surface->pixels);
+		for (int y = 0; y < height(); ++y, row += surface->pitch) {
+			for (int x = 0; x < width(); ++x) {
+				uint8_t* px = row + x * 4;
+				px[1] = px[2] = px[3] = px[0];
+			}
+		}
+	}
+	glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA), width(), height(), 0, GL_RGBA,
+	             GL_UNSIGNED_BYTE, surface->pixels);
+#else
 	glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(intensity ? GL_INTENSITY : GL_RGBA), width(),
 	             height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels);
+#endif
 
 	SDL_UnlockSurface(surface);
 	SDL_FreeSurface(surface);
@@ -217,7 +233,14 @@ void Texture::lock() {
 	pixels_.reset(new uint8_t[4ULL * width() * height()]);
 
 	Gl::State::instance().bind(GL_TEXTURE0, blit_data_.texture_id);
+#ifdef USE_GLES
+	// OpenGL ES has no glGetTexImage: read the texture back through the framebuffer.
+	Gl::State::instance().bind_framebuffer(GlFramebuffer::instance().id(), blit_data_.texture_id);
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, width(), height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels_.get());
+#else
 	glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels_.get());
+#endif
 }
 
 void Texture::unlock(UnlockMode mode) {

@@ -20,10 +20,11 @@
 #include <sstream>
 #include <typeinfo>
 
-#ifdef _MSC_VER
+#if defined(_MSC_VER) || defined(__ANDROID__)
 // Needed to resolve entry point
 #include <SDL.h>
-#else
+#endif
+#ifndef _MSC_VER
 #include <unistd.h>
 #endif
 #ifdef PRINT_SEGFAULT_BACKTRACE

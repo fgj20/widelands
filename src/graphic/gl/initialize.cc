@@ -41,17 +41,28 @@ SDL_GLContext initialize(
    GLint* max_texture_size) {
 	// Request an OpenGL 2 context with double buffering.
 	SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, 1);
+#ifdef USE_GLES
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#else
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+#endif
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
 	SDL_GLContext gl_context = SDL_GL_CreateContext(sdl_window);
+	if (gl_context == nullptr) {
+		throw wexception("Could not create an OpenGL context: %s", SDL_GetError());
+	}
 	SDL_GL_MakeCurrent(sdl_window, gl_context);
 
 	SDL_GL_SetSwapInterval(0);
 
-#ifdef USE_GLBINDING
+#if defined(USE_GLES)
+	// Nothing to load for OpenGL ES.
+#elif defined(USE_GLBINDING)
 #ifndef GLBINDING3
 	glbinding::Binding::initialize();
 
@@ -194,7 +205,7 @@ SDL_GLContext initialize(
 		          _("There is an unknown problem with reading the information from the graphics "
 		            "driver.")));
 	};
-	auto check_version = [show_opengl_error_and_exit](
+	[[maybe_unused]] auto check_version = [show_opengl_error_and_exit](
 	                        const std::string& version_string, const std::string& name,
 	                        const std::string& descname, const int required_major_version,
 	                        const int required_minor_version, const std::function<void()>& error) {
@@ -257,8 +268,10 @@ SDL_GLContext initialize(
 		handle_unreadable_opengl_version();
 	}
 	log_info("Graphics: OpenGL: Version \"%s\"\n", opengl_version_string);
+#ifndef USE_GLES
 	check_version(
 	   opengl_version_string, "OpenGL", _("OpenGL"), 2, 1, handle_unreadable_opengl_version);
+#endif
 
 #define LOG_SDL_GL_ATTRIBUTE(x)                                                                    \
 	{                                                                                               \
@@ -291,10 +304,12 @@ SDL_GLContext initialize(
 	LOG_SDL_GL_ATTRIBUTE(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE)
 #undef LOG_SDL_GL_ATTRIBUTE
 
+#ifndef USE_GLES
 	GLboolean glBool;
 	glGetBooleanv(GL_DOUBLEBUFFER, &glBool);
 	log_info(
 	   "Graphics: OpenGL: Double buffering %s\n", (glBool == GL_TRUE) ? "enabled" : "disabled");
+#endif
 
 	glGetIntegerv(GL_MAX_TEXTURE_SIZE, max_texture_size);
 	log_info("Graphics: OpenGL: Max texture size: %d\n", *max_texture_size);
@@ -305,10 +320,12 @@ SDL_GLContext initialize(
 		handle_unreadable_opengl_shading_language();
 	}
 	log_info("Graphics: OpenGL: ShadingLanguage: \"%s\"\n", shading_language_version_string);
+#ifndef USE_GLES
 	check_version(shading_language_version_string, "Shading Language", _("Shading Language"), 1, 20,
 	              handle_unreadable_opengl_shading_language);
 
 	glDrawBuffer(GL_BACK);
+#endif
 
 	glDisable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LEQUAL);

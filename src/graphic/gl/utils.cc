@@ -20,6 +20,7 @@
 #include <cassert>
 #include <cstddef>
 #include <memory>
+#include <string>
 
 #include "base/multithreading.h"
 #include "base/wexception.h"
@@ -66,9 +67,11 @@ const char* gl_error_to_string(const GLenum err) {
 		LOG(GL_INVALID_VALUE);
 		LOG(GL_NO_ERROR);
 		LOG(GL_OUT_OF_MEMORY);
+#ifndef USE_GLES
 		LOG(GL_STACK_OVERFLOW);
 		LOG(GL_STACK_UNDERFLOW);
 		LOG(GL_TABLE_TOO_LARGE);
+#endif
 	default:
 		break;
 	}
@@ -110,7 +113,33 @@ Shader::~Shader() {
 }
 
 void Shader::compile(const char* source) const {
+#ifdef USE_GLES
+	// Our shaders are written for desktop GLSL 1.20. They are valid GLSL ES 1.00
+	// once the version line is swapped and a default float precision is set.
+	std::string es_source(source);
+	static const std::string kDesktopVersion = "#version 120";
+	const size_t version_pos = es_source.find(kDesktopVersion);
+	const char* const es_header =
+	   type_ == GL_FRAGMENT_SHADER ? "#version 100\n"
+	                                 "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+	                                 "precision highp float;\n"
+	                                 "#else\n"
+	                                 "precision mediump float;\n"
+	                                 "#endif\n"
+	                                 "#line 1" :
+	                                 "#version 100\n"
+	                                 "precision highp float;\n"
+	                                 "#line 1";
+	if (version_pos != std::string::npos) {
+		es_source.replace(version_pos, kDesktopVersion.size(), es_header);
+	} else {
+		es_source.insert(0, std::string(es_header) + "\n");
+	}
+	const char* const es_source_ptr = es_source.c_str();
+	glShaderSource(shader_object_, 1, &es_source_ptr, nullptr);
+#else
 	glShaderSource(shader_object_, 1, &source, nullptr);
+#endif
 
 	glCompileShader(shader_object_);
 	GLint compiled;

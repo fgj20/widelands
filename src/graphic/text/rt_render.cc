@@ -664,7 +664,7 @@ uint16_t TextNode::hotspot_y() const {
 	// Getting the real ascent of a string from SDL_ttf is tricky.
 	// It's equal to TTF_FontAscent() or the maximum 'maxy' value of any glyph in the string,
 	// whichever is bigger.
-	const icu::UnicodeString unicode_txt(txt_.c_str(), "UTF-8");
+	const icu::UnicodeString unicode_txt = icu::UnicodeString::fromUTF8(txt_.c_str());
 	int ascent = TTF_FontAscent(font_.get_ttf_font());
 	int shadow_offset = font_.ascent(nodestyle_.font_style) - ascent;
 

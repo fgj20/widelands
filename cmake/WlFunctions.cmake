@@ -145,12 +145,16 @@ macro(_common_compile_tasks)
   # other. We always add definitions, because add_definition() is not
   # transitive and therefore some dependent targets do not set them properly.
   # And a few -D do not hurt anything.
-  if(OPTION_USE_GLBINDING)
+  if(OPTION_USE_GLES)
+    add_definitions("-DUSE_GLES")
+  elseif(OPTION_USE_GLBINDING)
     add_definitions("-DUSE_GLBINDING")
   endif()
 
   if(ARG_USES_OPENGL)
-    if(OPTION_USE_GLBINDING)
+    if(OPTION_USE_GLES)
+      # Nothing to add, OpenGL::GL points at GLESv2.
+    elseif(OPTION_USE_GLBINDING)
       # Early versions of glbinding defined GLBINDING_INCLUDES, newer use
       # cmake's module system.
       if(DEFINED GLBINDING_INCLUDES)
@@ -304,7 +308,13 @@ endfunction()
 function(wl_binary NAME)
   _parse_common_args("${ARGN}")
 
-  if (ARG_WIN32)
+  if (ANDROID)
+    # SDL's Java activity loads the game as libmain.so and calls SDL_main().
+    add_library(${NAME} SHARED
+      ${ARG_SRCS}
+    )
+    set_target_properties(${NAME} PROPERTIES OUTPUT_NAME main)
+  elseif (ARG_WIN32)
     add_executable(${NAME}
       WIN32
       ${ARG_SRCS}

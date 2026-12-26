@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The native libraries (jniLibs) and the game data (assets/data.zip) are
+// produced by android/build.sh before Gradle packages the APK.
+android {
+    namespace "org.widelands.mobile"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "org.widelands.mobile"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1-android"
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    sourceSets.main {
+        // SDL's Java half must match the SDL version we compile.
+        java.srcDirs = ['src/main/java', '../deps/SDL/android-project/app/src/main/java']
+    }
+
+    androidResources {
+        noCompress 'zip'
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

@@ -33,7 +33,11 @@
 // TODO(sirver): glbinding seems to be a sane solution to the GL
 // loading problem. Switch to it everywhere. (https://github.com/hpicgs/glbinding).
 
-#ifdef USE_GLBINDING
+#if defined(USE_GLES)
+// OpenGL ES 2.0 (Android and other mobile/embedded targets). All functions
+// are provided directly by the system library, no loader is needed.
+#include <GLES2/gl2.h>
+#elif defined(USE_GLBINDING)
 #include <glbinding/Binding.h>
 #include <glbinding/gl/gl.h>
 

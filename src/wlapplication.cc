@@ -277,9 +277,12 @@ void WLApplication::setup_homedir() {
 		commandline_.erase("homedir");
 	}
 
-#ifdef REDIRECT_OUTPUT
+#if defined(REDIRECT_OUTPUT)
 	if (!redirect_output())
 		redirect_output(homedir_);
+#elif defined(__ANDROID__)
+	// There is no console: keep the output next to the savegames.
+	redirect_output(homedir_);
 #endif
 
 	// If we don't have a home directory, we exit with an error
@@ -1106,9 +1109,14 @@ void WLApplication::handle_window_event(SDL_Event& ev) {
 	case SDL_WINDOWEVENT_RESIZED:
 		// Do not save the new size to config at this point to avoid saving sizes that
 		// result from maximization etc. Save at shutdown instead.
+#ifdef __ANDROID__
+		// The system decides the window size here (rotation, system bars), also in fullscreen.
+		g_gr->change_resolution(ev.window.data1, ev.window.data2, false);
+#else
 		if (!g_gr->fullscreen()) {
 			g_gr->change_resolution(ev.window.data1, ev.window.data2, false);
 		}
+#endif
 		break;
 	case SDL_WINDOWEVENT_MAXIMIZED:
 		set_config_bool("maximized", true);
